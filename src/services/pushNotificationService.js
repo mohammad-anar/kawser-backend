@@ -1,4 +1,5 @@
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getMessaging } = require('firebase-admin/messaging');
 const PushSubscription = require('../models/PushSubscription');
 const { getDBStatus } = require('../config/db');
 
@@ -11,7 +12,7 @@ let firebaseInitialized = false;
  * Returns true if ready, false if credentials are missing.
  */
 function initFirebaseAdmin() {
-  if (firebaseInitialized || admin.apps.length > 0) {
+  if (firebaseInitialized || getApps().length > 0) {
     firebaseInitialized = true;
     return true;
   }
@@ -28,8 +29,8 @@ function initFirebaseAdmin() {
   privateKey = privateKey.replace(/\\n/g, '\n');
 
   try {
-    admin.initializeApp({
-      credential: admin.credential.cert({
+    initializeApp({
+      credential: cert({
         projectId,
         clientEmail,
         privateKey,
@@ -155,13 +156,13 @@ async function sendNewOrderPushNotification(order) {
   await Promise.all(
     subscriptions.map(async (sub) => {
       const badgeCount = Math.max(1, Number(sub.unreadCount) || 1);
+      // Send as data-only message with high webpush urgency so the Service Worker's
+      // onBackgroundMessage handler always runs (showing the notification AND updating the PWA app badge).
       const message = {
         token: sub.token,
-        notification: {
-          title,
-          body,
-        },
         data: {
+          title: String(title),
+          body: String(body),
           orderId: String(orderId),
           customerName: String(customerName),
           totalPrice: String(totalPrice),
@@ -173,23 +174,11 @@ async function sendNewOrderPushNotification(order) {
           headers: {
             Urgency: 'high',
           },
-          notification: {
-            title,
-            body,
-            icon: '/icon.png',
-            badge: '/icon.png',
-            tag: `order-${orderId}`,
-            renotify: true,
-            requireInteraction: true,
-          },
-          fcmOptions: {
-            link: `/admin/orders?search=${encodeURIComponent(orderId)}`,
-          },
         },
       };
 
       try {
-        await admin.messaging().send(message);
+        await getMessaging().send(message);
         sentCount++;
       } catch (err) {
         const code = err?.code || '';
