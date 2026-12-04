@@ -138,6 +138,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/steadfast', require('./routes/steadfast'));
 app.use('/api/ai', require('./routes/ai'));
+app.use('/api/push', require('./routes/push'));
 
 // Top-level aliases for Steadfast Webhook (supports both /steadfast/webhook and /api/steadfast/webhook)
 app.post('/steadfast/webhook', require('./controllers/steadfastController').handleSteadfastWebhook);

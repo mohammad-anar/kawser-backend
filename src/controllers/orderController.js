@@ -5,6 +5,7 @@ const { getClientIp } = require('../middleware/rateLimiter');
 const { getDBStatus } = require('../config/db');
 const XLSX = require('xlsx');
 const metaCapiService = require('../services/metaCapiService');
+const pushNotificationService = require('../services/pushNotificationService');
 
 // In-memory blocked items fallback when MongoDB is offline
 const mockBlockedIps = new Set();
@@ -245,6 +246,11 @@ const createOrder = async (req, res) => {
     // Trigger Meta Conversions API (Server-Side CAPI) for Purchase Event with Deduplication
     metaCapiService.sendPurchaseEvent(order, req).catch((capiErr) => {
       console.warn('[Meta CAPI background notice]', capiErr.message);
+    });
+
+    // Trigger Firebase PWA Push Notification to all registered admin devices
+    pushNotificationService.sendNewOrderPushNotification(order).catch((pushErr) => {
+      console.warn('[Firebase Push background notice]', pushErr.message);
     });
 
     res.status(201).json({
